@@ -1,5 +1,9 @@
 name: Release Core
 
+# The fork publishes a numbered release on every push to Alpha (linux/windows
+# core) and a full target set on a v* tag (linux/windows/darwin). The version
+# comes from the tag, the workflow_dispatch `version` input, or the next number
+# after .github/release-version.
 on:
   push:
     # a merge or push into the release branch builds the core for the fork
