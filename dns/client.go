@@ -29,6 +29,7 @@ func (c *client) Address() string {
 }
 
 func (c *client) ExchangeContext(ctx context.Context, m *D.Msg) (*D.Msg, error) {
+	m = m.Copy()
 	network := "udp"
 	if c.schema != "udp" {
 		network = "tcp"

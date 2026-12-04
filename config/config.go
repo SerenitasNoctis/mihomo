@@ -50,6 +50,7 @@ type General struct {
 	Inbound
 	Mode              T.TunnelMode `json:"mode"`
 	UnifiedDelay      bool         `json:"unified-delay"`
+	AggressiveDataWatch bool       `json:"aggressive-data-watch"`
 	LogLevel          log.LogLevel `json:"log-level"`
 	IPv6              bool         `json:"ipv6"`
 	Interface         string       `json:"interface-name"`
@@ -436,6 +437,7 @@ type RawConfig struct {
 	BindAddress                   string                  `yaml:"bind-address" json:"bind-address"`
 	Mode                          T.TunnelMode            `yaml:"mode" json:"mode"`
 	UnifiedDelay                  bool                    `yaml:"unified-delay" json:"unified-delay"`
+	AggressiveDataWatch           bool                    `yaml:"aggressive-data-watch" json:"aggressive-data-watch"`
 	LogLevel                      log.LogLevel            `yaml:"log-level" json:"log-level"`
 	IPv6                          bool                    `yaml:"ipv6" json:"ipv6"`
 	ExternalController            string                  `yaml:"external-controller" json:"external-controller"`
@@ -805,6 +807,7 @@ func parseGeneral(cfg *RawConfig) (*General, error) {
 			InboundMPTCP:      cfg.InboundMPTCP,
 		},
 		UnifiedDelay: cfg.UnifiedDelay,
+		AggressiveDataWatch: cfg.AggressiveDataWatch,
 		Mode:         cfg.Mode,
 		LogLevel:     cfg.LogLevel,
 		IPv6:         cfg.IPv6,

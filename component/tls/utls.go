@@ -102,6 +102,7 @@ var fingerprints = map[string]UClientHelloID{
 	"safari16":   utls.HelloSafari_16_0,
 
 	// uTLS identifiers as used by Happ-style subscriptions
+	"chrome_auto":       utls.HelloChrome_Auto,
 	"chrome_120":        utls.HelloChrome_120,
 	"firefox_120":       utls.HelloFirefox_120,
 	"safari_16_0":       utls.HelloSafari_16_0,

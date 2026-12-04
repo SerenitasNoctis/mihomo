@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup/probequeue"
 	"github.com/metacubex/mihomo/common/atomic"
 	"github.com/metacubex/mihomo/common/callback"
@@ -147,6 +148,12 @@ const (
 	// urlTestPoolFirstByteCap bounds the watchdog: past it, waiting is worse
 	// than a retry on another member.
 	urlTestPoolFirstByteCap = 2500 * time.Millisecond
+	// The aggressive variants apply when AggressiveDataWatch is on: the
+	// watchdog is cut roughly in half so a flow censored after the handshake is
+	// torn down and retried sooner.
+	urlTestPoolAggressiveFirstByteFloor  = 400 * time.Millisecond
+	urlTestPoolAggressiveFirstByteFactor = 2
+	urlTestPoolAggressiveFirstByteCap    = 1200 * time.Millisecond
 	// urlTestPoolFirstByteWeight is the EWMA weight of a fresh answer time: a
 	// single slow answer moves the baseline by a quarter of its distance.
 	urlTestPoolFirstByteWeight = 4
@@ -2591,18 +2598,26 @@ func (u *URLTestPool) noteDataAnswered(proxy C.Proxy, delay time.Duration) {
 // above the cap.
 func (u *URLTestPool) firstByteWatchdog(name string) time.Duration {
 	watch := urlTestPoolFirstByteFloor
+	factor := time.Duration(urlTestPoolFirstByteFactor)
+	cap := urlTestPoolFirstByteCap
+
+	if adapter.AggressiveDataWatch.Load() {
+		watch = urlTestPoolAggressiveFirstByteFloor
+		factor = time.Duration(urlTestPoolAggressiveFirstByteFactor)
+		cap = urlTestPoolAggressiveFirstByteCap
+	}
 
 	u.mu.RLock()
 	sample := u.firstBytes[name]
 	if sample != nil && sample.hits > 0 {
-		if scaled := sample.avg * urlTestPoolFirstByteFactor; scaled > watch {
+		if scaled := sample.avg * factor; scaled > watch {
 			watch = scaled
 		}
 	}
 	u.mu.RUnlock()
 
-	if watch > urlTestPoolFirstByteCap {
-		watch = urlTestPoolFirstByteCap
+	if watch > cap {
+		watch = cap
 	}
 	return watch
 }
@@ -3411,16 +3426,20 @@ func (u *URLTestPool) probeSubmit(proxies []C.Proxy, priority bool) func(string,
 	if priority {
 		return probequeue.Submit
 	}
+	if u.lazy {
+		// A lazy group never takes the front of the queue: cold or warm, its
+		// probes wait behind the groups the profile routes by itself. A dial
+		// that needs the group still gets its first answer through waitWarm,
+		// which bounds the wait instead of the queue ordering.
+		return probequeue.Submit
+	}
 	if !u.hasUsableNode(proxies) {
 		foreground := !u.lazy
 		return func(source string, probes []probequeue.Probe, onResult func(probequeue.Result)) *probequeue.Check {
 			return probequeue.SubmitChain(source, foreground, probes, onResult)
 		}
 	}
-	if !u.lazy {
-		return probequeue.SubmitForeground
-	}
-	return probequeue.Submit
+	return probequeue.SubmitForeground
 }
 
 // probeProxies tests proxies through the shared probe queue and returns the

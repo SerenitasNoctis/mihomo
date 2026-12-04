@@ -22,9 +22,10 @@ import (
 
 const (
 	// HalfLife is how long an untouched score needs to fall back to half of
-	// its value. Six hours is one mobile session: a node that was dead on the
-	// previous network starts the next one without a verdict against it.
-	HalfLife = 6 * time.Hour
+	// its value. One day keeps a good node trusted across a daily routine: a
+	// node that was dead on a previous network still loses its verdict, but
+	// a working node is not forgotten between sessions.
+	HalfLife = 24 * time.Hour
 	// Trusted is the score at which a node is preferred over an unknown one.
 	Trusted = 30
 	// Suspect is the score at which a node is treated as likely dead.

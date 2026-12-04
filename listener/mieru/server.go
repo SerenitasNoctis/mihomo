@@ -72,6 +72,9 @@ func Handle(conn net.Conn, tunnel C.Tunnel, request *mierumodel.Request, additio
 			}
 			target, payload, err := socks5.DecodeUDPPacket(data)
 			if err != nil {
+				if put != nil {
+					put()
+				}
 				return
 			}
 			packet := &packet{

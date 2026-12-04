@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 
+	"github.com/metacubex/mihomo/common/atomic"
 	"github.com/metacubex/mihomo/common/sockopt"
 	"github.com/metacubex/mihomo/component/resolver"
 	C "github.com/metacubex/mihomo/constant"
@@ -20,7 +21,7 @@ var (
 )
 
 type Server struct {
-	service   resolver.Service
+	service   atomic.Pointer[resolver.Service]
 	tcpServer *D.Server
 	udpServer *D.Server
 }
@@ -32,7 +33,15 @@ type serverHandler struct {
 
 // ServeDNS implement D.Handler ServeDNS
 func (s serverHandler) ServeDNS(w D.ResponseWriter, r *D.Msg) {
-	msg, err := s.service.ServeMsg(context.Background(), r)
+	service := s.service.Load()
+	if service == nil {
+		m := new(D.Msg)
+		m.SetRcode(r, D.RcodeServerFailure)
+		// does not matter if this write fails
+		w.WriteMsg(m)
+		return
+	}
+	msg, err := (*service).ServeMsg(context.Background(), r)
 	if err != nil {
 		m := new(D.Msg)
 		m.SetRcode(r, D.RcodeServerFailure)
@@ -58,7 +67,7 @@ func (s *Server) TCPHandler() D.Handler {
 }
 
 func (s *Server) SetService(service resolver.Service) {
-	s.service = service
+	s.service.Store(&service)
 }
 
 func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Service) {
@@ -77,7 +86,7 @@ func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Serv
 		server.udpServer = nil
 	}
 
-	server.service = nil
+	server.service.Store(nil)
 	address = ""
 
 	if addr == "" || lc == nil || service == nil {
@@ -97,7 +106,11 @@ func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Serv
 	}
 
 	address = addr
-	server = &Server{service: service}
+	// The goroutines below capture this local server, never the package global,
+	// so a later ReCreateServer cannot swap the object they write to.
+	srv := &Server{}
+	srv.service.Store(&service)
+	server = srv
 
 	go func() {
 		p, err := lc.ListenPacket(context.Background(), "udp", addr)
@@ -111,8 +124,8 @@ func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Serv
 		}
 
 		log.Infoln("DNS server(UDP) listening at: %s", p.LocalAddr().String())
-		server.udpServer = &D.Server{Addr: addr, PacketConn: p, Handler: server.UDPHandler()}
-		_ = server.udpServer.ActivateAndServe()
+		srv.udpServer = &D.Server{Addr: addr, PacketConn: p, Handler: srv.UDPHandler()}
+		_ = srv.udpServer.ActivateAndServe()
 	}()
 
 	go func() {
@@ -123,8 +136,8 @@ func ReCreateServer(addr string, lc C.InboundListenConfig, service resolver.Serv
 		}
 
 		log.Infoln("DNS server(TCP) listening at: %s", l.Addr().String())
-		server.tcpServer = &D.Server{Addr: addr, Listener: l, Handler: server.TCPHandler()}
-		_ = server.tcpServer.ActivateAndServe()
+		srv.tcpServer = &D.Server{Addr: addr, Listener: l, Handler: srv.TCPHandler()}
+		_ = srv.tcpServer.ActivateAndServe()
 	}()
 
 }

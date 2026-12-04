@@ -157,6 +157,7 @@ func GetGeneral() *config.General {
 		},
 		Mode:         tunnel.Mode(),
 		UnifiedDelay: adapter.UnifiedDelay.Load(),
+		AggressiveDataWatch: adapter.AggressiveDataWatch.Load(),
 		LogLevel:     log.Level(),
 		IPv6:         !resolver.DisableIPv6.Load(),
 		Interface:    dialer.DefaultInterface.Load(),
@@ -458,6 +459,7 @@ func updateGeneral(general *config.General, logging bool) {
 	keepalive.SetDisableKeepAlive(general.DisableKeepAlive)
 
 	adapter.UnifiedDelay.Store(general.UnifiedDelay)
+	adapter.AggressiveDataWatch.Store(general.AggressiveDataWatch)
 
 	dialer.DefaultInterface.Store(general.Interface)
 	dialer.DefaultRoutingMark.Store(int32(general.RoutingMark))

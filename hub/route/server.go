@@ -215,6 +215,7 @@ func startTLS(cfg *Config) {
 		}
 
 		log.Infoln("RESTful API tls listening at: %s", l.Addr().String())
+		defer l.Close()
 		tlsConfig := &tls.Config{Time: ntp.Now}
 		tlsConfig.NextProtos = []string{"h2", "http/1.1"}
 		tlsConfig.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -380,6 +381,7 @@ func traffic(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		defer wsConn.Close()
 	}
 
 	if wsConn == nil {
@@ -407,7 +409,9 @@ func traffic(w http.ResponseWriter, r *http.Request) {
 
 		if wsConn == nil {
 			_, err = w.Write(buf.Bytes())
-			w.(http.Flusher).Flush()
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
 		} else {
 			err = wsWriteServerText(wsConn, buf.Bytes())
 		}
@@ -426,6 +430,7 @@ func memory(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		defer wsConn.Close()
 	}
 
 	if wsConn == nil {
@@ -457,7 +462,9 @@ func memory(w http.ResponseWriter, r *http.Request) {
 		}
 		if wsConn == nil {
 			_, err = w.Write(buf.Bytes())
-			w.(http.Flusher).Flush()
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
 		} else {
 			err = wsWriteServerText(wsConn, buf.Bytes())
 		}
@@ -509,6 +516,7 @@ func getLogs(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
+		defer wsConn.Close()
 	}
 
 	if wsConn == nil {
@@ -562,7 +570,9 @@ func getLogs(w http.ResponseWriter, r *http.Request) {
 		var err error
 		if wsConn == nil {
 			_, err = w.Write(buf.Bytes())
-			w.(http.Flusher).Flush()
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
 		} else {
 			err = wsWriteServerText(wsConn, buf.Bytes())
 		}

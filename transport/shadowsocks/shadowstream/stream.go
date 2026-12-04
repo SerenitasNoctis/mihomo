@@ -61,10 +61,9 @@ func NewReader(r io.Reader, s cipher.Stream) *Reader { return &Reader{Reader: r,
 
 func (r *Reader) Read(p []byte) (n int, err error) {
 	n, err = r.Reader.Read(p)
-	if err != nil {
-		return 0, err
+	if n > 0 {
+		r.XORKeyStream(p, p[:n])
 	}
-	r.XORKeyStream(p, p[:n])
 	return
 }
 

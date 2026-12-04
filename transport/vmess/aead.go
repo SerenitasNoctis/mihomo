@@ -26,7 +26,7 @@ func newAEADWriter(w io.Writer, aead cipher.AEAD, iv []byte) *aeadWriter {
 
 func (w *aeadWriter) Write(b []byte) (n int, err error) {
 	w.writeLock.Lock()
-	buf := pool.Get(pool.RelayBufferSize)
+	buf := pool.Get(maxSize)
 	defer func() {
 		w.writeLock.Unlock()
 		pool.Put(buf)

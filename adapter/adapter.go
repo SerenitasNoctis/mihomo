@@ -23,6 +23,12 @@ import (
 
 var UnifiedDelay = atomic.NewBool(false)
 
+// AggressiveDataWatch shortens the first-byte watchdog that tears down a
+// connection whose handshake was accepted but never answered: censorship that
+// drops the flow instead of the handshake is caught faster, at the cost of a
+// slightly higher chance of cutting a slow-but-alive node.
+var AggressiveDataWatch = atomic.NewBool(false)
+
 const (
 	defaultHistoriesNum = 10
 	// reusedDialMillis is the dial time below which the transport answered

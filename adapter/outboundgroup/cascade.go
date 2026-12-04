@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup/probequeue"
 	"github.com/metacubex/mihomo/common/atomic"
 	"github.com/metacubex/mihomo/common/callback"
@@ -72,6 +73,9 @@ const (
 	// round trip, and waiting longer only leaves the user on a dead node. It is
 	// a fixed bound because a cascade does not measure its members itself.
 	cascadeDataWatch = 2 * time.Second
+	// cascadeAggressiveDataWatch is the data watch when AggressiveDataWatch is
+	// on: a flow censored after the handshake is torn down sooner.
+	cascadeAggressiveDataWatch = 800 * time.Millisecond
 	// cascadeDataCooldown is how long a candidate that accepted the handshake
 	// and then went silent keeps its place. The first strike is short on
 	// purpose: one flow may have hit a broken destination, so the candidate
@@ -1098,6 +1102,15 @@ func (c *Cascade) onAttemptSucceeded(name string) {
 	c.mu.Unlock()
 }
 
+// dataWatch returns the reply watchdog the group gives a candidate, shortened
+// when AggressiveDataWatch asks for faster teardown of a censored flow.
+func (c *Cascade) dataWatch() time.Duration {
+	if adapter.AggressiveDataWatch.Load() {
+		return cascadeAggressiveDataWatch
+	}
+	return cascadeDataWatch
+}
+
 // observeDataPlane installs the data-plane observer of a fresh connection. A
 // connection that already carries one (a nested pool watches its own members)
 // is left alone: one dead flow must cost one demotion, not one per level.
@@ -1111,7 +1124,7 @@ func (c *Cascade) observeDataPlane(proxy C.Proxy, conn C.Conn) C.Conn {
 	creditFirstByte := N.NeedHandshake(conn)
 	return callback.NewDataPlaneConn(conn, callback.DataPlaneOptions{
 		Handshake:        true,
-		FirstByteTimeout: cascadeDataWatch,
+		FirstByteTimeout: c.dataWatch(),
 		OnFirstByte: func(time.Duration) {
 			c.onDataAnswered(proxy.Name())
 			if creditFirstByte {

@@ -3,6 +3,7 @@ package mmdb
 import (
 	"sync"
 
+	"github.com/metacubex/mihomo/common/atomic"
 	mihomoOnce "github.com/metacubex/mihomo/common/once"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
@@ -19,11 +20,26 @@ const (
 )
 
 var (
-	ipReader  IPReader
-	asnReader ASNReader
+	ipReader  atomic.Pointer[IPReader]
+	asnReader atomic.Pointer[ASNReader]
 	ipOnce    sync.Once
 	asnOnce   sync.Once
 )
+
+// newIPReader builds an IPReader and stamps its database type from the mmdb
+// metadata, so every load site shares one classification.
+func newIPReader(reader *maxminddb.Reader) IPReader {
+	r := IPReader{Reader: reader}
+	switch reader.Metadata.DatabaseType {
+	case "sing-geoip":
+		r.databaseType = typeSing
+	case "Meta-geoip0":
+		r.databaseType = typeMetaV0
+	default:
+		r.databaseType = typeMaxmind
+	}
+	return r
+}
 
 func LoadFromBytes(buffer []byte) {
 	ipOnce.Do(func() {
@@ -31,15 +47,8 @@ func LoadFromBytes(buffer []byte) {
 		if err != nil {
 			log.Fatalln("Can't load mmdb: %s", err.Error())
 		}
-		ipReader = IPReader{Reader: mmdb}
-		switch mmdb.Metadata.DatabaseType {
-		case "sing-geoip":
-			ipReader.databaseType = typeSing
-		case "Meta-geoip0":
-			ipReader.databaseType = typeMetaV0
-		default:
-			ipReader.databaseType = typeMaxmind
-		}
+		reader := newIPReader(mmdb)
+		ipReader.Store(&reader)
 	})
 }
 
@@ -59,18 +68,14 @@ func IPInstance() IPReader {
 		if err != nil {
 			log.Fatalln("Can't load MMDB: %s", err.Error())
 		}
-		ipReader = IPReader{Reader: mmdb}
-		switch mmdb.Metadata.DatabaseType {
-		case "sing-geoip":
-			ipReader.databaseType = typeSing
-		case "Meta-geoip0":
-			ipReader.databaseType = typeMetaV0
-		default:
-			ipReader.databaseType = typeMaxmind
-		}
+		reader := newIPReader(mmdb)
+		ipReader.Store(&reader)
 	})
 
-	return ipReader
+	if v := ipReader.Load(); v != nil {
+		return *v
+	}
+	return IPReader{}
 }
 
 func ASNInstance() ASNReader {
@@ -81,16 +86,22 @@ func ASNInstance() ASNReader {
 		if err != nil {
 			log.Fatalln("Can't load ASN: %s", err.Error())
 		}
-		asnReader = ASNReader{Reader: asn}
+		reader := ASNReader{Reader: asn}
+		asnReader.Store(&reader)
 	})
 
-	return asnReader
+	if v := asnReader.Load(); v != nil {
+		return *v
+	}
+	return ASNReader{}
 }
 
 func ReloadIP() {
 	mihomoOnce.Reset(&ipOnce)
+	ipReader.Store(nil)
 }
 
 func ReloadASN() {
 	mihomoOnce.Reset(&asnOnce)
+	asnReader.Store(nil)
 }

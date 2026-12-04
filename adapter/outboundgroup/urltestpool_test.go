@@ -3002,6 +3002,23 @@ func TestURLTestPoolColdCheckJoinsTheOrderedChain(t *testing.T) {
 		"a wave a dial waits on keeps the priority its probes carry")
 }
 
+// A lazy pool stays in the background ring even when it is cold: it must never
+// take the front of the queue, so the groups the profile routes by itself find
+// their member first. The dial that waits on the lazy pool is bounded by
+// waitWarm, not by a place in the queue.
+func TestURLTestPoolLazyColdStaysInBackground(t *testing.T) {
+	cold := newPoolOrderedProxy("cold", true, measuredURLDelay)
+	pool := newPoolForTest(t, URLTestPoolOption{}, cold)
+	pool.lazy = true
+
+	require.Equal(t, probeSubmitPointer(probequeue.Submit),
+		probeSubmitPointer(pool.probeSubmit([]C.Proxy{cold}, false)),
+		"a lazy cold pool must not take the front of the queue")
+	require.Equal(t, probeSubmitPointer(probequeue.Submit),
+		probeSubmitPointer(pool.probeSubmit([]C.Proxy{cold}, false)),
+		"a lazy warm pool also checks in the background ring")
+}
+
 // `ordered` is the place of the pool in the profile-wide chain: a number,
 // including 0, or nothing at all. A negative number is a profile mistake, not
 // a way to turn the chain off.

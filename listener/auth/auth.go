@@ -1,23 +1,31 @@
 package auth
 
 import (
+	"github.com/metacubex/mihomo/common/atomic"
 	"github.com/metacubex/mihomo/component/auth"
 )
 
 type authStore struct {
-	authenticator auth.Authenticator
+	authenticator atomic.Pointer[auth.Authenticator]
 }
 
 func (a *authStore) Authenticator() auth.Authenticator {
-	return a.authenticator
+	if v := a.authenticator.Load(); v != nil {
+		return *v
+	}
+	return nil
 }
 
 func (a *authStore) SetAuthenticator(authenticator auth.Authenticator) {
-	a.authenticator = authenticator
+	a.authenticator.Store(&authenticator)
 }
 
 func NewAuthStore(authenticator auth.Authenticator) auth.AuthStore {
-	return &authStore{authenticator}
+	s := &authStore{}
+	if authenticator != nil {
+		s.authenticator.Store(&authenticator)
+	}
+	return s
 }
 
 var Default auth.AuthStore = NewAuthStore(nil)

@@ -196,6 +196,9 @@ func (u *URLTest) pickFastestLocked(proxies []C.Proxy) (C.Proxy, string) {
 	fast := proxies[0]
 	minDelay := fast.LastDelayForTestUrl(u.testUrl)
 	fastNotExist := true
+	if u.fastNode != nil && u.fastNode.Name() == fast.Name() {
+		fastNotExist = false
+	}
 
 	for _, proxy := range proxies[1:] {
 		if u.fastNode != nil && proxy.Name() == u.fastNode.Name() {
